@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>3L Set Solver</title>
+  <meta name="description" content="Solver de set 18/18 EU Build para MapleStory Quanah">
+  <meta name="theme-color" content="#f1f5f9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.jpg">
+  <link rel="apple-touch-icon" href="icons/icon-192.jpg">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        if (dark) document.documentElement.classList.add('dark');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#020617' : '#f1f5f9');
+        var brand = localStorage.getItem('brand') || '#e11d48';
+        if (!/^#[0-9a-fA-F]{6}$/.test(brand)) brand = '#e11d48';
+        brand = brand.toLowerCase();
+        var n = parseInt(brand.slice(1), 16);
+        var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+        var L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        var root = document.documentElement;
+        root.style.setProperty('--brand', brand);
+        root.style.setProperty('--brand-ink', L > 0.62 ? '#0f172a' : '#ffffff');
+        var text = L > 0.55 ? [r, g, b].map(function (c) { return ('0' + Math.round(c * 0.55).toString(16)).slice(-2); }).join('') : brand.slice(1);
+        root.style.setProperty('--brand-text', L > 0.55 ? '#' + text : brand);
+        if (L > 0.62) root.classList.add('brand-ink-dark');
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    }
+    @custom-variant dark (&:where(.dark, .dark *));
+  </style>
+  <style>
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: light; }
+    html.dark { color-scheme: dark; }
+    body {
+      height: 100vh;
+      height: 100dvh;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    button { user-select: none; -webkit-user-select: none; }
+    :root { --brand: #e11d48; --brand-ink: #ffffff; --brand-text: #e11d48; }
+    button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .bg-brand { background-color: var(--brand); color: var(--brand-ink); }
+    .text-brand { color: var(--brand-text); }
+    button:disabled.bg-brand { background-color: #e2e8f0; color: #64748b; }
+    html.dark button:disabled.bg-brand { background-color: #1e293b; color: #64748b; }
+    .scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    .header-safe { padding-top: env(safe-area-inset-top); }
+    .dock-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    .icon, .icon-sm { display: block; flex: none; }
+    .icon { width: 1.25rem; height: 1.25rem; }
+    .icon-sm { width: 1rem; height: 1rem; }
+    .gear-img { object-fit: contain; pointer-events: none; }
+    .logo-leaf { width: 1.75rem; height: 1.75rem; object-fit: contain; pointer-events: none; }
+    html.brand-ink-dark .logo-leaf { filter: brightness(0); }
+    html.dark .gear-img,
+    .bg-brand .gear-img { filter: invert(1); }
+    html.brand-ink-dark .bg-brand .gear-img,
+    html.dark.brand-ink-dark .bg-brand .gear-img { filter: none; }
+    .swatch-on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0f172a; }
+    html.dark .swatch-on { box-shadow: 0 0 0 2px #020617, 0 0 0 4px #fff; }
+    input[type="color"] { -webkit-appearance: none; appearance: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: transparent; }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 0.75rem; }
+    .pip {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      flex: none;
+      box-shadow: inset 0 0 0 1.5px #cbd5e1;
+      transition: background-color .15s ease, box-shadow .15s ease;
+    }
+    html.dark .pip:not(.on) { box-shadow: inset 0 0 0 1.5px #475569; }
+    .pip.on { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+    .pick {
+      min-height: 52px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pick.empty {
+      border: 1.5px dashed #cbd5e1;
+      color: #94a3b8;
+      background: transparent;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    html.dark .pick.empty { border-color: #334155; color: #64748b; }
+    .modal-sheet { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+    .file-pick { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .modal-sheet { animation: sheet-in .18s ease-out; }
+      @keyframes sheet-in {
+        from { transform: translateY(16px); opacity: 0; }
+        to { transform: none; opacity: 1; }
+      }
+      .drawer-panel { animation: drawer-in .2s ease-out; }
+      @keyframes drawer-in {
+        from { transform: translateX(100%); }
+        to { transform: none; }
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased">
+  <header class="header-safe shrink-0 z-20 bg-slate-100/90 dark:bg-slate-950/90 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center gap-2">
+      <div class="grid place-items-center size-10 rounded-2xl bg-brand shrink-0">
+        <span id="logoIcon"><img class="logo-leaf" src="images/maplestory_leaf.svg" alt=""></span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <h1 class="text-base font-bold tracking-tight leading-tight truncate">3L Set Solver</h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400 truncate">EU Build · Quanah</p>
+      </div>
+      <button id="menuToggle" type="button" class="grid place-items-center size-11 shrink-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 active:scale-95 transition" aria-label="Abrir menu" aria-expanded="false" aria-controls="menuDrawer">
+        <span id="menuIcon"></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="scroll flex-1 min-h-0 overflow-y-auto">
+    <div class="max-w-lg mx-auto w-full px-4 py-4 space-y-4">
+      <section id="bestSetCard" class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-4">
+        <div class="flex items-end justify-between gap-3 mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-500 dark:text-slate-400">Melhor set</h2>
+            <p id="scoreText" class="text-3xl font-bold tabular-nums leading-none mt-1" aria-live="polite">
+              <span id="scoreValue">0</span><span class="text-base font-semibold text-slate-400">/18</span>
+            </p>
+          </div>
+          <p id="scoreState" class="text-xs font-semibold text-slate-400 pb-1">Vazio</p>
+        </div>
+        <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mb-4">
+          <div id="scoreBar" class="h-full w-0 rounded-full bg-brand transition-[width] duration-300"></div>
+        </div>
+        <div id="targetsGrid" class="space-y-1"></div>
+        <p id="emptyBest" class="text-sm text-slate-500 dark:text-slate-400 text-center pt-3">Adicione peças para calcular o set.</p>
+        <div id="equipBlock" class="hidden mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2"></div>
+      </section>
+
+      <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-4">
+        <h2 class="font-semibold mb-1">Adicionar peça</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">Escolha o slot e toque em 3 linhas diferentes.</p>
+        <div id="slotButtons" class="grid grid-cols-3 gap-2 mb-3"></div>
+        <div id="lineButtons" class="space-y-2"></div>
+      </section>
+
+      <section class="pb-2">
+        <h2 class="font-semibold mb-3 px-1">Suas peças <span id="pieceCount" class="text-slate-400 font-medium">0</span></h2>
+        <div id="piecesList" class="space-y-4"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="dock-safe shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_-8px_24px_rgba(0,0,0,0.35)]">
+    <div class="max-w-lg mx-auto px-4 pt-3">
+      <div id="pickSlots" class="grid grid-cols-3 gap-2 mb-2"></div>
+      <button id="addPieceBtn" type="button" disabled class="w-full h-12 rounded-2xl font-semibold text-[15px] bg-brand enabled:active:scale-[0.98] transition">
+        Escolha 3 linhas
+      </button>
+    </div>
+  </footer>
+
+  <div id="menuDrawer" class="hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="menuTitle">
+    <button type="button" class="absolute inset-0 bg-slate-950/55" data-close tabindex="-1" aria-label="Fechar"></button>
+    <div class="drawer-panel absolute inset-y-0 right-0 flex flex-col w-[min(20rem,88vw)] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="header-safe shrink-0 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center justify-between gap-3 px-4 py-3">
+          <h2 id="menuTitle" class="text-lg font-bold leading-tight">Menu</h2>
+          <button id="menuClose" type="button" data-close class="grid place-items-center size-11 rounded-2xl bg-slate-100 dark:bg-slate-800 active:scale-95 transition" aria-label="Fechar">
+            <span id="menuCloseIcon"></span>
+          </button>
+        </div>
+      </div>
+      <div class="dock-safe flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 px-3 pt-3">
+        <button id="colorToggle" type="button" class="flex items-center gap-3 w-full min-h-14 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 active:scale-[0.98] transition text-left" aria-label="Escolher cor principal">
+          <span id="colorSwatch" class="size-8 rounded-full border border-black/15 shrink-0"></span>
+          <span class="font-semibold">Cor principal</span>
+        </button>
+        <button id="themeToggle" type="button" class="flex items-center gap-3 w-full min-h-14 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 active:scale-[0.98] transition text-left" aria-label="Alternar tema">
+          <span class="grid place-items-center size-10 rounded-xl bg-white dark:bg-slate-900 shrink-0">
+            <span id="themeIcon"></span>
+          </span>
+          <span class="font-semibold">Tema</span>
+          <span id="themeLabel" class="ml-auto text-sm font-medium text-slate-500 dark:text-slate-400">Claro</span>
+        </button>
+        <button id="exportPieces" type="button" class="flex items-center gap-3 w-full min-h-14 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 active:scale-[0.98] transition text-left" aria-label="Exportar peças em JSON">
+          <span class="grid place-items-center size-10 rounded-xl bg-white dark:bg-slate-900 shrink-0">
+            <span id="exportIcon"></span>
+          </span>
+          <span class="min-w-0">
+            <span class="font-semibold block leading-tight">Exportar</span>
+            <span id="exportHint" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">Arquivo .json das peças</span>
+          </span>
+        </button>
+        <button id="importPieces" type="button" class="flex items-center gap-3 w-full min-h-14 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 active:scale-[0.98] transition text-left" aria-label="Importar peças de um JSON">
+          <span class="grid place-items-center size-10 rounded-xl bg-white dark:bg-slate-900 shrink-0">
+            <span id="importIcon"></span>
+          </span>
+          <span class="min-w-0">
+            <span class="font-semibold block leading-tight">Importar</span>
+            <span class="block text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">Trazer um .json de outro aparelho</span>
+          </span>
+        </button>
+        <input id="importFile" type="file" accept=".json,application/json" class="file-pick" tabindex="-1" aria-hidden="true">
+        <button id="clearAll" type="button" class="flex items-center gap-3 w-full min-h-14 px-3 rounded-2xl bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300 active:scale-[0.98] transition text-left" aria-label="Limpar tudo">
+          <span class="grid place-items-center size-10 rounded-xl bg-white dark:bg-slate-900 shrink-0">
+            <span id="clearIcon"></span>
+          </span>
+          <span class="font-semibold">Limpar tudo</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="clearModal" class="hidden fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="clearTitle">
+    <button type="button" class="absolute inset-0 bg-slate-950/55" data-close tabindex="-1" aria-label="Fechar"></button>
+    <div class="modal-sheet relative w-full max-w-lg rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl px-4 pt-5">
+      <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+      <div class="flex items-start gap-3">
+        <span class="grid place-items-center size-11 rounded-2xl bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-300 shrink-0">
+          <span id="clearModalIcon"></span>
+        </span>
+        <div class="min-w-0 pt-0.5">
+          <h2 id="clearTitle" class="text-lg font-bold leading-tight">Limpar tudo?</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Todas as peças salvas neste aparelho serão apagadas.</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-5">
+        <button id="clearCancel" type="button" class="h-12 rounded-2xl font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 active:scale-[0.98] transition">Cancelar</button>
+        <button id="clearConfirm" type="button" class="h-12 rounded-2xl font-semibold bg-red-500 text-white active:scale-[0.98] transition">Limpar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="colorModal" class="hidden fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="colorTitle">
+    <button type="button" class="absolute inset-0 bg-slate-950/55" data-close tabindex="-1" aria-label="Fechar"></button>
+    <div class="modal-sheet relative w-full max-w-lg rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl px-4 pt-5">
+      <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+      <h2 id="colorTitle" class="text-lg font-bold leading-tight">Cor principal</h2>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-4">Botões, logo e barra do set. As linhas do set mantêm as cores delas.</p>
+      <div id="colorPresets" class="grid grid-cols-6 gap-2.5"></div>
+      <label class="mt-4 flex items-center gap-3 rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5">
+        <input id="colorCustom" type="color" value="#e11d48" aria-label="Escolher uma cor personalizada">
+        <span class="font-medium">Personalizar</span>
+        <span id="colorHex" class="ml-auto text-sm font-mono text-slate-500 dark:text-slate-400">#E11D48</span>
+      </label>
+      <div class="mt-3 h-12 rounded-2xl bg-brand grid place-items-center font-semibold">Assim fica o botão</div>
+    </div>
+  </div>
+
+  <div id="importModal" class="hidden fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="importTitle">
+    <button type="button" class="absolute inset-0 bg-slate-950/55" data-close tabindex="-1" aria-label="Fechar"></button>
+    <div class="modal-sheet relative w-full max-w-lg rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl px-4 pt-5">
+      <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+      <div class="flex items-start gap-3">
+        <span class="grid place-items-center size-11 rounded-2xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100 shrink-0">
+          <span id="importModalIcon"></span>
+        </span>
+        <div class="min-w-0 pt-0.5">
+          <h2 id="importTitle" class="text-lg font-bold leading-tight">Importar peças?</h2>
+          <p id="importText" class="text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-5">
+        <button id="importCancel" type="button" class="h-12 rounded-2xl font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 active:scale-[0.98] transition">Cancelar</button>
+        <button id="importConfirm" type="button" class="h-12 rounded-2xl font-semibold bg-brand active:scale-[0.98] transition">Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* Icons from Lucide (https://lucide.dev), ISC license, inlined so the PWA works offline. */
+    const ICONS = {
+      Sun: [["circle",{"cx":"12","cy":"12","r":"4"}],["path",{"d":"M12 2v2"}],["path",{"d":"M12 20v2"}],["path",{"d":"m4.93 4.93 1.41 1.41"}],["path",{"d":"m17.66 17.66 1.41 1.41"}],["path",{"d":"M2 12h2"}],["path",{"d":"M20 12h2"}],["path",{"d":"m6.34 17.66-1.41 1.41"}],["path",{"d":"m19.07 4.93-1.41 1.41"}]],
+      Moon: [["path",{"d":"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"}]],
+      Trash2: [["path",{"d":"M10 11v6"}],["path",{"d":"M14 11v6"}],["path",{"d":"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"}],["path",{"d":"M3 6h18"}],["path",{"d":"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"}]],
+      Menu: [["line",{"x1":"4","x2":"20","y1":"12","y2":"12"}],["line",{"x1":"4","x2":"20","y1":"6","y2":"6"}],["line",{"x1":"4","x2":"20","y1":"18","y2":"18"}]],
+      X: [["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]],
+      Download: [["path",{"d":"M12 15V3"}],["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["path",{"d":"m7 10 5 5 5-5"}]],
+      Upload: [["path",{"d":"M12 3v12"}],["path",{"d":"m17 8-5-5-5 5"}],["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}]],
+      Cap: [["path",{"d":"M11.04 4.017a12 12 0 0 0-2.631 11.101"}],["path",{"d":"M5 16c3.298 0 6-3 10-3a8 8 0 0 1 6.81 3.799 1.33 1.33 0 0 1 .19.701.5.5 0 0 1-.5.5c-.732.001-2.04-1.004-3.5-1-3.005.008-5.197 2.982-8 3-2.761 0-5-1.79-5-4-1.5 0-2.543-.664-2.713-1.3A8.5 8.5 0 1 1 19 12.5a8.6 8.6 0 0 1-.131 1.496"}]],
+      Shirt: [["path",{"d":"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"}]],
+      BoxingGlove: [["path",{"d":"M12 17h3"}],["path",{"d":"M5 7a2 2 0 0 0-2 2v2.5a5.5 5.5 0 0 0 4.1 5.32c.501.132.9.554.9 1.072V20a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2a1 1 0 0 1 .293-.707C20.293 16.293 21 14 21 12V7a5 5 0 0 0-5-5h-4a5 5 0 0 0-5 5z"}],["path",{"d":"M7 7v4"}]],
+      SportShoe: [["path",{"d":"m15 10.42 4.8-5.07"}],["path",{"d":"M19 18h3"}],["path",{"d":"M9.5 22 21.414 9.415A2 2 0 0 0 21.2 6.4l-5.61-4.208A1 1 0 0 0 14 3v2a2 2 0 0 1-1.394 1.906L8.677 8.053A1 1 0 0 0 8 9c-.155 6.393-2.082 9-4 9a2 2 0 0 0 0 4h14"}]],
+      Rocket: [["path",{"d":"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"}],["path",{"d":"m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"}],["path",{"d":"M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"}],["path",{"d":"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"}]],
+      Orbit: [["path",{"d":"M20.341 6.484A10 10 0 0 1 10.266 21.85"}],["path",{"d":"M3.659 17.516A10 10 0 0 1 13.74 2.152"}],["circle",{"cx":"12","cy":"12","r":"3"}],["circle",{"cx":"19","cy":"5","r":"2"}],["circle",{"cx":"5","cy":"19","r":"2"}]],
+      ScrollText: [["path",{"d":"M15 12h-5"}],["path",{"d":"M15 8h-5"}],["path",{"d":"M19 17V5a2 2 0 0 0-2-2H4"}],["path",{"d":"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"}]],
+      Swords: [["polyline",{"points":"14.5 17.5 3 6 3 3 6 3 17.5 14.5"}],["line",{"x1":"13","x2":"19","y1":"19","y2":"13"}],["line",{"x1":"16","x2":"20","y1":"16","y2":"20"}],["line",{"x1":"19","x2":"21","y1":"21","y2":"19"}],["polyline",{"points":"14.5 6.5 18 3 21 3 21 6 17.5 9.5"}],["line",{"x1":"5","x2":"9","y1":"14","y2":"18"}],["line",{"x1":"7","x2":"4","y1":"17","y2":"20"}],["line",{"x1":"3","x2":"5","y1":"19","y2":"21"}]],
+      Target: [["circle",{"cx":"12","cy":"12","r":"10"}],["circle",{"cx":"12","cy":"12","r":"6"}],["circle",{"cx":"12","cy":"12","r":"2"}]],
+      Flame: [["path",{"d":"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"}]],
+      CircleEllipsis: [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M17 12h.01"}],["path",{"d":"M12 12h.01"}],["path",{"d":"M7 12h.01"}]],
+      Check: [["path",{"d":"M20 6 9 17l-5-5"}]]
+    };
+
+    const SLOTS = ['Hat', 'Top', 'Bottom', 'Cape', 'Glove', 'Shoe'];
+    const SLOT_META = {
+      Hat: 'Cap',
+      Top: 'Shirt',
+      Bottom: 'Pants',
+      Cape: 'Cape',
+      Glove: 'BoxingGlove',
+      Shoe: 'SportShoe'
+    };
+    const LINES = ['Dimensional Leap', 'White Hole', 'Registry', 'ATK', 'Crit DMG', 'DMG', 'Other'];
+    const TARGETS = LINES.slice(0, 6);
+    const LINE_META = {
+      'Dimensional Leap': {
+        icon: 'Rocket',
+        pip: 'bg-violet-500',
+        soft: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200',
+        solid: 'bg-violet-500 text-white',
+        row: 'bg-violet-50 dark:bg-violet-500/10'
+      },
+      'White Hole': {
+        icon: 'Orbit',
+        pip: 'bg-sky-500',
+        soft: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-200',
+        solid: 'bg-sky-500 text-white',
+        row: 'bg-sky-50 dark:bg-sky-500/10'
+      },
+      Registry: {
+        icon: 'ScrollText',
+        pip: 'bg-amber-500',
+        soft: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200',
+        solid: 'bg-amber-500 text-white',
+        row: 'bg-amber-50 dark:bg-amber-500/10'
+      },
+      ATK: {
+        icon: 'Swords',
+        pip: 'bg-rose-500',
+        soft: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200',
+        solid: 'bg-rose-500 text-white',
+        row: 'bg-rose-50 dark:bg-rose-500/10'
+      },
+      'Crit DMG': {
+        icon: 'Target',
+        pip: 'bg-orange-500',
+        soft: 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-200',
+        solid: 'bg-orange-500 text-white',
+        row: 'bg-orange-50 dark:bg-orange-500/10'
+      },
+      DMG: {
+        icon: 'Flame',
+        pip: 'bg-red-500',
+        soft: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-200',
+        solid: 'bg-red-500 text-white',
+        row: 'bg-red-50 dark:bg-red-500/10'
+      },
+      Other: {
+        icon: 'CircleEllipsis',
+        pip: 'bg-slate-500',
+        soft: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+        solid: 'bg-slate-500 text-white',
+        row: ''
+      }
+    };
+
+    const FILE_ICONS = {
+      Pants: 'images/pants.svg',
+      Cape: 'images/cape.svg'
+    };
+
+    function icon(name, cls) {
+      const file = FILE_ICONS[name];
+      if (file) {
+        return '<img class="' + (cls || 'icon') + ' gear-img" src="' + file + '" alt="" />';
+      }
+      const nodes = ICONS[name];
+      if (!nodes) return '';
+      const body = nodes.map(([tag, attrs]) => {
+        const attr = Object.entries(attrs).map(([k, v]) => k + '="' + v + '"').join(' ');
+        return '<' + tag + ' ' + attr + '></' + tag + '>';
+      }).join('');
+      return '<svg class="' + (cls || 'icon') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+    }
+
+    function loadPieces() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('3l-pieces') || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw.filter((p) => p && SLOTS.includes(p.slot) && Array.isArray(p.lines) && p.lines.length === 3);
+      } catch (e) {
+        return [];
+      }
+    }
+
+    let pieces = loadPieces();
+    let currentSlot = 'Hat';
+    let selectedLines = [];
+
+    const html = document.documentElement;
+    const themeIcon = document.getElementById('themeIcon');
+    const scoreValue = document.getElementById('scoreValue');
+    const scoreState = document.getElementById('scoreState');
+    const scoreBar = document.getElementById('scoreBar');
+    const bestSetCard = document.getElementById('bestSetCard');
+    const slotButtons = document.getElementById('slotButtons');
+    const lineButtons = document.getElementById('lineButtons');
+    const pickSlots = document.getElementById('pickSlots');
+    const addPieceBtn = document.getElementById('addPieceBtn');
+    const piecesList = document.getElementById('piecesList');
+    const pieceCount = document.getElementById('pieceCount');
+    const targetsGrid = document.getElementById('targetsGrid');
+    const equipBlock = document.getElementById('equipBlock');
+    const emptyBest = document.getElementById('emptyBest');
+
+    function applyTheme(dark) {
+      html.classList.toggle('dark', dark);
+      themeIcon.innerHTML = icon(dark ? 'Sun' : 'Moon');
+      document.getElementById('themeLabel').textContent = dark ? 'Escuro' : 'Claro';
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', dark ? '#020617' : '#f1f5f9');
+      localStorage.setItem('theme', dark ? 'dark' : 'light');
+    }
+    applyTheme(html.classList.contains('dark'));
+    document.getElementById('menuIcon').innerHTML = icon('Menu');
+    document.getElementById('menuCloseIcon').innerHTML = icon('X');
+    document.getElementById('exportIcon').innerHTML = icon('Download');
+    document.getElementById('importIcon').innerHTML = icon('Upload');
+    document.getElementById('importModalIcon').innerHTML = icon('Upload');
+    document.getElementById('clearIcon').innerHTML = icon('Trash2');
+    document.getElementById('clearModalIcon').innerHTML = icon('Trash2');
+    document.getElementById('themeToggle').onclick = () => applyTheme(!html.classList.contains('dark'));
+
+    function pips(count, pipClass) {
+      const n = Math.max(0, Math.min(3, count));
+      return '<div class="flex items-center gap-1" aria-hidden="true">' + [0, 1, 2].map((i) => {
+        return '<span class="pip ' + (i < n ? 'on ' + pipClass : '') + '"></span>';
+      }).join('') + '</div>';
+    }
+
+    function renderSlots() {
+      slotButtons.innerHTML = SLOTS.map((slot) => {
+        const count = pieces.filter((p) => p.slot === slot).length;
+        const active = slot === currentSlot;
+        const cls = active
+          ? 'bg-brand'
+          : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100';
+        const badge = count
+          ? '<span class="absolute top-1 right-1 min-w-[1.15rem] h-[1.15rem] px-1 rounded-full text-[10px] font-bold grid place-items-center ' + (active ? 'bg-white text-brand' : 'bg-brand') + '">' + count + '</span>'
+          : '';
+        return '<button type="button" data-slot="' + slot + '" aria-pressed="' + active + '" class="relative flex flex-col items-center justify-center gap-1 min-h-[72px] rounded-2xl text-[13px] font-semibold active:scale-[0.98] transition ' + cls + '">' +
+          icon(SLOT_META[slot]) +
+          '<span>' + slot + '</span>' + badge + '</button>';
+      }).join('');
+    }
+
+    function renderLines() {
+      const locked = selectedLines.length >= 3;
+      lineButtons.innerHTML = LINES.map((line) => {
+        const meta = LINE_META[line];
+        const selected = selectedLines.includes(line);
+        const cls = selected
+          ? meta.solid
+          : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100';
+        const dim = locked && !selected ? ' opacity-40' : '';
+        const bubble = selected ? 'bg-white/20 text-white' : meta.soft;
+        return '<button type="button" data-line="' + line + '" aria-pressed="' + selected + '" class="flex items-center gap-3 w-full min-h-[52px] px-3 rounded-2xl text-left active:scale-[0.99] transition ' + cls + dim + '">' +
+          '<span class="grid place-items-center size-9 rounded-xl shrink-0 ' + bubble + '">' + icon(meta.icon) + '</span>' +
+          '<span class="flex-1 text-[15px] font-medium leading-tight">' + line + '</span>' +
+          (selected ? icon('Check', 'icon') : '') +
+          '</button>';
+      }).join('');
+    }
+
+    function renderPicks() {
+      pickSlots.innerHTML = [0, 1, 2].map((i) => {
+        const line = selectedLines[i];
+        if (!line) {
+          return '<div class="pick empty" aria-hidden="true">' + (i + 1) + '</div>';
+        }
+        const meta = LINE_META[line];
+        return '<button type="button" data-line="' + line + '" class="pick ' + meta.solid + ' active:scale-[0.98] transition" aria-label="Remover ' + line + '">' +
+          icon(meta.icon) + '</button>';
+      }).join('');
+      const left = 3 - selectedLines.length;
+      addPieceBtn.disabled = left !== 0;
+      addPieceBtn.textContent = left === 0 ? 'Adicionar peça' : left === 3 ? 'Escolha 3 linhas' : left === 1 ? 'Falta 1' : 'Faltam 2';
+    }
+
+    function toggleLine(line) {
+      if (!LINES.includes(line)) return;
+      if (selectedLines.includes(line)) {
+        selectedLines = selectedLines.filter((x) => x !== line);
+      } else if (selectedLines.length < 3) {
+        selectedLines.push(line);
+      }
+      renderLines();
+      renderPicks();
+    }
+
+    function addPiece() {
+      if (selectedLines.length !== 3) return;
+      pieces.push({
+        id: Date.now() + Math.random(),
+        slot: currentSlot,
+        lines: selectedLines.slice()
+      });
+      selectedLines = [];
+      saveAndRender();
+    }
+
+    function deletePiece(id) {
+      pieces = pieces.filter((p) => String(p.id) !== String(id));
+      saveAndRender();
+    }
+
+    function saveAndRender() {
+      localStorage.setItem('3l-pieces', JSON.stringify(pieces));
+      renderAll();
+    }
+
+    function chip(line) {
+      const meta = LINE_META[line] || LINE_META.Other;
+      return '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ' + meta.soft + '">' +
+        icon(meta.icon, 'icon-sm') + line + '</span>';
+    }
+
+    function renderPieces() {
+      pieceCount.textContent = String(pieces.length);
+      if (pieces.length === 0) {
+        piecesList.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400 text-center py-6">Nenhuma peça ainda.</p>';
+        return;
+      }
+      piecesList.innerHTML = SLOTS.map((slot) => {
+        const list = pieces.filter((p) => p.slot === slot);
+        if (!list.length) return '';
+        return '<div><div class="flex items-center gap-2 mb-2 px-1">' +
+          '<span class="grid place-items-center size-7 rounded-lg bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300">' + icon(SLOT_META[slot], 'icon-sm') + '</span>' +
+          '<h3 class="text-sm font-semibold">' + slot + '</h3>' +
+          '<span class="text-xs text-slate-400">' + list.length + '</span></div>' +
+          '<div class="space-y-2">' + list.map((p) => {
+            return '<div class="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2.5">' +
+              '<div class="flex flex-wrap gap-1.5 flex-1 min-w-0">' + p.lines.map(chip).join('') + '</div>' +
+              '<button type="button" data-del="' + p.id + '" class="shrink-0 grid place-items-center size-11 rounded-xl text-red-500 active:bg-red-50 dark:active:bg-red-950/40" aria-label="Remover peça de ' + slot + '">' + icon('Trash2') + '</button></div>';
+          }).join('') + '</div></div>';
+      }).join('');
+    }
+
+    function solve() {
+      const bySlot = {};
+      SLOTS.forEach((s) => { bySlot[s] = pieces.filter((p) => p.slot === s); });
+      const availableSlots = SLOTS.filter((s) => bySlot[s].length > 0);
+      if (availableSlots.length === 0) return null;
+
+      let bestScore = -1;
+      let bestCombo = null;
+
+      function recurse(idx, currentCombo) {
+        if (idx === availableSlots.length) {
+          const counts = {};
+          TARGETS.forEach((t) => { counts[t] = 0; });
+          currentCombo.forEach((p) => {
+            p.lines.forEach((l) => {
+              if (Object.prototype.hasOwnProperty.call(counts, l)) counts[l]++;
+            });
+          });
+          let score = 0;
+          TARGETS.forEach((t) => { score += Math.min(counts[t], 3); });
+          if (score > bestScore) {
+            bestScore = score;
+            bestCombo = currentCombo.slice();
+          }
+          return;
+        }
+        const slot = availableSlots[idx];
+        for (const piece of bySlot[slot]) {
+          currentCombo.push(piece);
+          recurse(idx + 1, currentCombo);
+          currentCombo.pop();
+        }
+      }
+      recurse(0, []);
+      return bestCombo ? { combo: bestCombo, score: bestScore } : null;
+    }
+
+    function renderBest() {
+      const result = solve();
+      const counts = {};
+      TARGETS.forEach((t) => { counts[t] = 0; });
+      if (result) {
+        result.combo.forEach((p) => p.lines.forEach((l) => {
+          if (counts[l] !== undefined) counts[l]++;
+        }));
+      }
+      const score = result ? result.score : 0;
+      const doneSet = score === 18;
+      scoreValue.textContent = String(score);
+      scoreValue.className = doneSet ? 'text-emerald-600 dark:text-emerald-400' : '';
+      scoreState.textContent = doneSet ? 'Completo' : score === 0 ? 'Vazio' : 'Em progresso';
+      scoreState.className = 'text-xs font-semibold pb-1 ' + (doneSet ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400');
+      scoreBar.style.width = (score / 18 * 100) + '%';
+      scoreBar.className = 'h-full rounded-full transition-[width] duration-300 ' + (doneSet ? 'bg-emerald-500' : 'bg-brand');
+      bestSetCard.className = 'rounded-3xl bg-white dark:bg-slate-900 border shadow-sm p-4 ' +
+        (doneSet ? 'border-emerald-400 dark:border-emerald-500' : 'border-slate-200/80 dark:border-slate-800');
+
+      targetsGrid.innerHTML = TARGETS.map((t) => {
+        const meta = LINE_META[t];
+        const n = Math.min(counts[t], 3);
+        const done = n >= 3;
+        return '<div class="flex items-center gap-2.5 min-h-11 px-2 py-1.5 rounded-xl ' + (done ? meta.row : '') + '" aria-label="' + t + ', ' + n + ' de 3">' +
+          '<span class="grid place-items-center size-8 rounded-lg shrink-0 ' + meta.soft + '">' + icon(meta.icon, 'icon-sm') + '</span>' +
+          '<span class="flex-1 min-w-0 text-[15px] font-medium leading-tight">' + t + '</span>' +
+          pips(n, meta.pip) + '</div>';
+      }).join('');
+
+      if (!result) {
+        emptyBest.classList.remove('hidden');
+        equipBlock.classList.add('hidden');
+        equipBlock.innerHTML = '';
+        return;
+      }
+      emptyBest.classList.add('hidden');
+      const used = {};
+      result.combo.forEach((p) => { used[p.slot] = true; });
+      const missing = SLOTS.filter((s) => !used[s]);
+      equipBlock.classList.remove('hidden');
+      equipBlock.innerHTML = '<p class="text-xs font-semibold tracking-wide text-slate-400">EQUIPAR</p>' +
+        result.combo.map((p) => {
+          return '<div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-2.5"><div class="flex items-center gap-2 mb-1.5">' +
+            icon(SLOT_META[p.slot], 'icon-sm') +
+            '<span class="text-xs font-semibold">' + p.slot + '</span></div>' +
+            '<div class="flex flex-wrap gap-1.5">' + p.lines.map(chip).join('') + '</div></div>';
+        }).join('') +
+        (missing.length ? '<p class="text-xs text-slate-500 dark:text-slate-400">Sem peça: ' + missing.join(', ') + '</p>' : '');
+    }
+
+    function renderAll() {
+      renderSlots();
+      renderLines();
+      renderPicks();
+      renderPieces();
+      renderBest();
+    }
+
+    slotButtons.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-slot]');
+      if (!btn) return;
+      currentSlot = btn.dataset.slot;
+      selectedLines = [];
+      renderAll();
+    });
+    lineButtons.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-line]');
+      if (!btn) return;
+      toggleLine(btn.dataset.line);
+    });
+    pickSlots.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-line]');
+      if (!btn) return;
+      toggleLine(btn.dataset.line);
+    });
+    piecesList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-del]');
+      if (!btn) return;
+      deletePiece(btn.dataset.del);
+    });
+    addPieceBtn.onclick = addPiece;
+
+    const clearModal = document.getElementById('clearModal');
+    const mainEl = document.querySelector('main');
+    function openClearModal() {
+      clearModal.classList.remove('hidden');
+      clearModal.setAttribute('aria-hidden', 'false');
+      mainEl.style.overflow = 'hidden';
+      document.getElementById('clearCancel').focus();
+    }
+    function closeClearModal() {
+      if (clearModal.classList.contains('hidden')) return;
+      clearModal.classList.add('hidden');
+      clearModal.setAttribute('aria-hidden', 'true');
+      mainEl.style.overflow = '';
+    }
+    document.getElementById('clearAll').onclick = () => {
+      closeMenu({ focus: false });
+      openClearModal();
+    };
+    document.getElementById('clearCancel').onclick = closeClearModal;
+    document.getElementById('clearConfirm').onclick = () => {
+      pieces = [];
+      selectedLines = [];
+      saveAndRender();
+      closeClearModal();
+    };
+    clearModal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) closeClearModal();
+    });
+    const BRAND_PRESETS = [
+      ['Céu', '#0ea5e9'],
+      ['Azul', '#2563eb'],
+      ['Índigo', '#4f46e5'],
+      ['Violeta', '#7c3aed'],
+      ['Rosa', '#db2777'],
+      ['Vermelho', '#e11d48'],
+      ['Laranja', '#ea580c'],
+      ['Âmbar', '#d97706'],
+      ['Verde', '#059669'],
+      ['Teal', '#0d9488'],
+      ['Ciano', '#0891b2'],
+      ['Ardósia', '#475569']
+    ];
+    const colorModal = document.getElementById('colorModal');
+    const colorPresets = document.getElementById('colorPresets');
+    const colorCustom = document.getElementById('colorCustom');
+    const colorHex = document.getElementById('colorHex');
+    const colorSwatch = document.getElementById('colorSwatch');
+    let currentBrand = '#e11d48';
+
+    function brandLuminance(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      return { r, g, b, L: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 };
+    }
+
+    function applyBrand(hex, save) {
+      if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+      hex = hex.toLowerCase();
+      currentBrand = hex;
+      const tone = brandLuminance(hex);
+      const inkDark = tone.L > 0.62;
+      const text = tone.L > 0.55
+        ? '#' + [tone.r, tone.g, tone.b].map((c) => ('0' + Math.round(c * 0.55).toString(16)).slice(-2)).join('')
+        : hex;
+      html.style.setProperty('--brand', hex);
+      html.style.setProperty('--brand-ink', inkDark ? '#0f172a' : '#ffffff');
+      html.style.setProperty('--brand-text', text);
+      html.classList.toggle('brand-ink-dark', inkDark);
+      colorSwatch.style.backgroundColor = hex;
+      colorCustom.value = hex;
+      colorHex.textContent = hex.toUpperCase();
+      colorPresets.querySelectorAll('[data-hex]').forEach((btn) => {
+        const on = btn.dataset.hex === hex;
+        btn.classList.toggle('swatch-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (save) localStorage.setItem('brand', hex);
+    }
+
+    colorPresets.innerHTML = BRAND_PRESETS.map(([name, hex]) => {
+      return '<button type="button" data-hex="' + hex + '" aria-label="' + name + '" class="size-11 rounded-full border border-black/10 active:scale-95 transition" style="background:' + hex + '"></button>';
+    }).join('');
+    colorPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-hex]');
+      if (!btn) return;
+      applyBrand(btn.dataset.hex, true);
+    });
+    colorCustom.addEventListener('input', () => applyBrand(colorCustom.value, true));
+
+    function openColorModal() {
+      colorModal.classList.remove('hidden');
+      colorModal.setAttribute('aria-hidden', 'false');
+      mainEl.style.overflow = 'hidden';
+      const selected = colorPresets.querySelector('.swatch-on');
+      (selected || colorCustom).focus();
+    }
+    function closeColorModal() {
+      if (colorModal.classList.contains('hidden')) return;
+      colorModal.classList.add('hidden');
+      colorModal.setAttribute('aria-hidden', 'true');
+      mainEl.style.overflow = '';
+    }
+    document.getElementById('colorToggle').onclick = () => {
+      closeMenu({ focus: false });
+      openColorModal();
+    };
+    colorModal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) closeColorModal();
+    });
+
+    const menuDrawer = document.getElementById('menuDrawer');
+    const menuToggle = document.getElementById('menuToggle');
+    function menuOpen() {
+      return !menuDrawer.classList.contains('hidden');
+    }
+    function openMenu() {
+      menuDrawer.classList.remove('hidden');
+      menuDrawer.setAttribute('aria-hidden', 'false');
+      menuToggle.setAttribute('aria-expanded', 'true');
+      mainEl.style.overflow = 'hidden';
+      document.getElementById('menuClose').focus();
+    }
+    function closeMenu(opts) {
+      if (!menuOpen()) return;
+      menuDrawer.classList.add('hidden');
+      menuDrawer.setAttribute('aria-hidden', 'true');
+      menuToggle.setAttribute('aria-expanded', 'false');
+      const modalOpen = !colorModal.classList.contains('hidden') || !clearModal.classList.contains('hidden') || !importModal.classList.contains('hidden');
+      if (!modalOpen) mainEl.style.overflow = '';
+      if (!opts || opts.focus !== false) menuToggle.focus();
+    }
+    menuToggle.onclick = () => menuOpen() ? closeMenu() : openMenu();
+    menuDrawer.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) closeMenu();
+    });
+
+    const importModal = document.getElementById('importModal');
+    const importTitle = document.getElementById('importTitle');
+    const importText = document.getElementById('importText');
+    const importCancel = document.getElementById('importCancel');
+    const importConfirm = document.getElementById('importConfirm');
+    const importFile = document.getElementById('importFile');
+    let pendingImport = null;
+
+    function normalizeImported(list) {
+      if (!Array.isArray(list)) return null;
+      const ok = [];
+      let skipped = 0;
+      list.forEach((p, i) => {
+        const lines = p && Array.isArray(p.lines) ? p.lines.map((line) => String(line)) : null;
+        const valid = p && SLOTS.includes(p.slot) && lines && lines.length === 3 && new Set(lines).size === 3 && lines.every((line) => LINES.includes(line));
+        if (!valid) {
+          skipped += 1;
+          return;
+        }
+        ok.push({ id: Date.now() + i + Math.random(), slot: p.slot, lines: lines });
+      });
+      return { pieces: ok, skipped: skipped };
+    }
+
+    function parseImport(text) {
+      let data;
+      try { data = JSON.parse(String(text).replace(/^\uFEFF/, '')); }
+      catch (e) { return { error: 'Esse arquivo não está em JSON.' }; }
+      let list = null;
+      let brand = null;
+      if (Array.isArray(data)) list = data;
+      else if (data && typeof data === 'object' && Array.isArray(data.pieces)) {
+        list = data.pieces;
+        if (typeof data.brand === 'string' && /^#[0-9a-fA-F]{6}$/.test(data.brand)) brand = data.brand.toLowerCase();
+      } else {
+        return { error: 'Não encontrei a lista de peças nesse arquivo.' };
+      }
+      if (list.length > 2000) return { error: 'Tem peças demais nesse arquivo.' };
+      const norm = normalizeImported(list);
+      if (!norm.pieces.length && norm.skipped) return { error: 'Nenhuma peça desse arquivo é válida.' };
+      return { pieces: norm.pieces, skipped: norm.skipped, brand: brand };
+    }
+
+    function importCopy(n, skipped, currentCount) {
+      let text;
+      if (n === 0) text = 'O arquivo não tem peças. As deste aparelho serão apagadas.';
+      else if (currentCount === 0) text = n === 1 ? '1 peça vai entrar neste aparelho.' : n + ' peças vão entrar neste aparelho.';
+      else text = n === 1 ? '1 peça vai substituir as deste aparelho.' : n + ' peças vão substituir as deste aparelho.';
+      if (skipped) text += skipped === 1 ? ' 1 peça incompleta foi ignorada.' : ' ' + skipped + ' peças incompletas foram ignoradas.';
+      return text;
+    }
+
+    function openImportModal(state) {
+      pendingImport = state.pieces ? state : null;
+      importTitle.textContent = state.error ? 'Não deu para importar' : 'Importar peças?';
+      importText.textContent = state.error || importCopy(state.pieces.length, state.skipped, pieces.length);
+      importConfirm.classList.toggle('hidden', !!state.error);
+      importCancel.classList.toggle('col-span-2', !!state.error);
+      importCancel.textContent = state.error ? 'Fechar' : 'Cancelar';
+      closeMenu({ focus: false });
+      importModal.classList.remove('hidden');
+      importModal.setAttribute('aria-hidden', 'false');
+      mainEl.style.overflow = 'hidden';
+      (state.error ? importCancel : importConfirm).focus();
+    }
+    function closeImportModal() {
+      if (importModal.classList.contains('hidden')) return;
+      importModal.classList.add('hidden');
+      importModal.setAttribute('aria-hidden', 'true');
+      pendingImport = null;
+      const modalOpen = !colorModal.classList.contains('hidden') || !clearModal.classList.contains('hidden');
+      if (!modalOpen && !menuOpen()) mainEl.style.overflow = '';
+    }
+    importCancel.onclick = closeImportModal;
+    importModal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) closeImportModal();
+    });
+    importConfirm.onclick = () => {
+      if (!pendingImport) return;
+      pieces = pendingImport.pieces;
+      selectedLines = [];
+      if (pendingImport.brand) applyBrand(pendingImport.brand, true);
+      saveAndRender();
+      closeImportModal();
+    };
+
+    function downloadFile(file) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+    document.getElementById('exportPieces').onclick = async () => {
+      const payload = {
+        app: '3l-set-solver',
+        version: 1,
+        brand: currentBrand,
+        pieces: pieces.map((p) => ({ slot: p.slot, lines: p.lines.slice() }))
+      };
+      const file = new File([JSON.stringify(payload, null, 2)], '3l-set-solver.json', { type: 'application/json' });
+      let shared = false;
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: '3L Set Solver' });
+          shared = true;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+      if (!shared) downloadFile(file);
+      const hint = document.getElementById('exportHint');
+      hint.textContent = 'Arquivo pronto';
+      setTimeout(() => { hint.textContent = 'Arquivo .json das peças'; }, 1600);
+    };
+    document.getElementById('importPieces').onclick = () => importFile.click();
+    importFile.addEventListener('change', () => {
+      const file = importFile.files && importFile.files[0];
+      importFile.value = '';
+      if (!file) return;
+      if (file.size > 1000000) {
+        openImportModal({ error: 'Esse arquivo é grande demais.' });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => openImportModal(parseImport(String(reader.result || '')));
+      reader.onerror = () => openImportModal({ error: 'Não consegui ler esse arquivo.' });
+      reader.readAsText(file);
+    });
+
+    applyBrand((() => {
+      try { return localStorage.getItem('brand') || '#e11d48'; } catch (e) { return '#e11d48'; }
+    })(), false);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!importModal.classList.contains('hidden')) closeImportModal();
+      else if (!colorModal.classList.contains('hidden')) closeColorModal();
+      else if (!clearModal.classList.contains('hidden')) closeClearModal();
+      else closeMenu();
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
