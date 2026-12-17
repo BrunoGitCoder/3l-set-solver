@@ -43,7 +43,19 @@
     @custom-variant dark (&:where(.dark, .dark *));
   </style>
   <style>
-    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: light; }
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      color-scheme: light;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
     html.dark { color-scheme: dark; }
     body {
       height: 100vh;
@@ -51,7 +63,7 @@
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
-    button { user-select: none; -webkit-user-select: none; }
+
     :root { --brand: #e11d48; --brand-ink: #ffffff; --brand-text: #e11d48; }
     button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
     .bg-brand { background-color: var(--brand); color: var(--brand-ink); }
@@ -101,6 +113,70 @@
       font-size: 0.95rem;
     }
     html.dark .pick.empty { border-color: #334155; color: #64748b; }
+    .equip-missing {
+      border: 2px dotted #cbd5e1;
+      color: #94a3b8;
+    }
+    html.dark .equip-missing { border-color: #334155; color: #64748b; }
+    .equip-missing .gear-img { opacity: 0.45; }
+    .help-dot {
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 9999px;
+      display: grid;
+      place-items: center;
+      flex: none;
+      border: 1px solid #cbd5e1;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1;
+      opacity: 0.65;
+    }
+    html.dark .help-dot {
+      border-color: #334155;
+      background: transparent;
+      color: #64748b;
+      opacity: 0.7;
+    }
+    .help-dot span { transform: translateY(-1px); }
+    .help-dot:active { transform: scale(0.94); }
+    .equip-locked {
+      background: color-mix(in srgb, var(--brand) 10%, transparent);
+      box-shadow: inset 0 0 0 1.5px var(--brand);
+    }
+    .recalc-btn {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px;
+      display: grid;
+      place-items: center;
+      flex: none;
+      color: #64748b;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+    }
+    html.dark .recalc-btn {
+      color: #94a3b8;
+      background: #020617;
+      border-color: #334155;
+    }
+    .recalc-btn:active { transform: scale(0.94); }
+    #addPieceSection { scroll-margin-top: 0.75rem; }
+    .piece-name {
+      width: 100%;
+      height: 2.25rem;
+      margin-bottom: 0.5rem;
+      padding: 0 0.75rem;
+      border-radius: 0.75rem;
+      border: 1px solid #e2e8f0;
+      background: transparent;
+      font-size: 0.875rem;
+      color: inherit;
+    }
+    .piece-name::placeholder { color: #94a3b8; }
+    html.dark .piece-name { border-color: #334155; }
     .modal-sheet { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
     .file-pick { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
     @media (prefers-reduced-motion: no-preference) {
@@ -114,6 +190,8 @@
         from { transform: translateX(100%); }
         to { transform: none; }
       }
+      .recalc-spin { animation: recalc-spin .6s ease; }
+      @keyframes recalc-spin { to { transform: rotate(-360deg); } }
     }
   </style>
 </head>
@@ -136,32 +214,54 @@
   <main class="scroll flex-1 min-h-0 overflow-y-auto">
     <div class="max-w-lg mx-auto w-full px-4 py-4 space-y-4">
       <section id="bestSetCard" class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-4">
-        <div class="flex items-end justify-between gap-3 mb-3">
-          <div>
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div class="min-w-0">
             <h2 class="text-sm font-semibold text-slate-500 dark:text-slate-400">Melhor set</h2>
             <p id="scoreText" class="text-3xl font-bold tabular-nums leading-none mt-1" aria-live="polite">
               <span id="scoreValue">0</span><span class="text-base font-semibold text-slate-400">/18</span>
             </p>
           </div>
-          <p id="scoreState" class="text-xs font-semibold text-slate-400 pb-1">Vazio</p>
+          <div class="flex flex-col items-end gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button id="recalcBtn" type="button" class="recalc-btn" aria-label="Recalcular set">
+                <span id="recalcIcon"></span>
+              </button>
+              <button type="button" data-help="best" class="help-dot" aria-label="Explicar Melhor set" aria-controls="helpModal" aria-haspopup="dialog"><span aria-hidden="true">?</span></button>
+            </div>
+            <p id="comboCount" class="hidden text-[11px] font-semibold tabular-nums text-slate-400"></p>
+            <p id="scoreState" class="text-xs font-semibold text-slate-400">Vazio</p>
+          </div>
         </div>
         <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mb-4">
           <div id="scoreBar" class="h-full w-0 rounded-full bg-brand transition-[width] duration-300"></div>
         </div>
         <div id="targetsGrid" class="space-y-1"></div>
+        <p id="scoreGap" class="hidden text-sm text-slate-500 dark:text-slate-400 pt-2 leading-snug"></p>
         <p id="emptyBest" class="text-sm text-slate-500 dark:text-slate-400 text-center pt-3">Adicione peças para calcular o set.</p>
         <div id="equipBlock" class="hidden mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2"></div>
       </section>
 
-      <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-4">
-        <h2 class="font-semibold mb-1">Adicionar peça</h2>
+      <section id="addPieceSection" class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-4">
+        <div class="flex items-start justify-between gap-3 mb-1">
+          <h2 class="font-semibold">Adicionar peça</h2>
+          <button type="button" data-help="add" class="help-dot" aria-label="Explicar Adicionar peça" aria-controls="helpModal" aria-haspopup="dialog"><span aria-hidden="true">?</span></button>
+        </div>
         <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">Escolha o slot e toque em 3 linhas diferentes.</p>
+        <input id="pieceName" class="piece-name" maxlength="24" placeholder="Apelido opcional" aria-label="Apelido da peça" autocomplete="off">
         <div id="slotButtons" class="grid grid-cols-3 gap-2 mb-3"></div>
         <div id="lineButtons" class="space-y-2"></div>
       </section>
 
       <section class="pb-2">
-        <h2 class="font-semibold mb-3 px-1">Suas peças <span id="pieceCount" class="text-slate-400 font-medium">0</span></h2>
+        <div id="piecesHead" class="flex items-center justify-between gap-3 mb-3 pl-1 pr-4">
+          <h2 class="font-semibold">Suas peças <span id="pieceCount" class="text-slate-400 font-medium">0</span></h2>
+          <div class="flex items-center gap-1.5">
+            <button id="piecesToggle" type="button" class="grid place-items-center size-8 shrink-0 rounded-full border border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400 active:scale-95" aria-expanded="true" aria-controls="piecesList" aria-label="Minimizar suas peças">
+              <span id="piecesToggleIcon"></span>
+            </button>
+            <button type="button" data-help="pieces" class="help-dot" aria-label="Explicar Suas peças" aria-controls="helpModal" aria-haspopup="dialog"><span aria-hidden="true">?</span></button>
+          </div>
+        </div>
         <div id="piecesList" class="space-y-4"></div>
       </section>
     </div>
@@ -169,10 +269,15 @@
 
   <footer class="dock-safe shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_-8px_24px_rgba(0,0,0,0.35)]">
     <div class="max-w-lg mx-auto px-4 pt-3">
-      <div id="pickSlots" class="grid grid-cols-3 gap-2 mb-2"></div>
-      <button id="addPieceBtn" type="button" disabled class="w-full h-12 rounded-2xl font-semibold text-[15px] bg-brand enabled:active:scale-[0.98] transition">
-        Escolha 3 linhas
+      <button id="composeBtn" type="button" class="grid place-items-center w-full h-12 rounded-2xl bg-brand active:scale-[0.98] transition" aria-label="Adicionar peça">
+        <span id="composeIcon"></span>
       </button>
+      <div id="composer" class="hidden">
+        <div id="pickSlots" class="grid grid-cols-3 gap-2 mb-2"></div>
+        <button id="addPieceBtn" type="button" disabled class="w-full h-12 rounded-2xl font-semibold text-[15px] bg-brand enabled:active:scale-[0.98] transition">
+          Escolha 3 linhas
+        </button>
+      </div>
     </div>
   </footer>
 
@@ -284,6 +389,30 @@
     </div>
   </div>
 
+  <div id="helpModal" class="hidden fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="helpTitle">
+    <button type="button" class="absolute inset-0 bg-slate-950/55" data-close tabindex="-1" aria-label="Fechar"></button>
+    <div class="modal-sheet relative w-full max-w-lg rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl px-4 pt-5">
+      <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+      <h2 id="helpTitle" class="text-lg font-bold leading-tight"></h2>
+      <div id="helpBody" class="mt-3 space-y-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300"></div>
+      <button id="helpClose" type="button" class="mt-5 w-full h-12 rounded-2xl font-semibold bg-brand active:scale-[0.98] transition">Entendi</button>
+    </div>
+  </div>
+
+  <div id="lockModal" class="hidden fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="lockTitle">
+    <button type="button" class="absolute inset-0 bg-slate-950/55" data-close tabindex="-1" aria-label="Fechar"></button>
+    <div class="modal-sheet relative w-full max-w-lg rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl px-4 pt-5">
+      <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+      <h2 id="lockTitle" class="text-lg font-bold leading-tight">Travar</h2>
+      <p id="lockHint" class="text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+      <div id="lockList" class="mt-4 space-y-2 max-h-[46vh] overflow-y-auto"></div>
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        <button id="lockClose" type="button" data-close class="h-12 rounded-2xl font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 active:scale-[0.98] transition">Fechar</button>
+        <button id="lockClear" type="button" class="hidden h-12 rounded-2xl font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 active:scale-[0.98] transition">Destravar</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     /* Icons from Lucide (https://lucide.dev), ISC license, inlined so the PWA works offline. */
     const ICONS = {
@@ -305,7 +434,13 @@
       Target: [["circle",{"cx":"12","cy":"12","r":"10"}],["circle",{"cx":"12","cy":"12","r":"6"}],["circle",{"cx":"12","cy":"12","r":"2"}]],
       Flame: [["path",{"d":"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"}]],
       CircleEllipsis: [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M17 12h.01"}],["path",{"d":"M12 12h.01"}],["path",{"d":"M7 12h.01"}]],
-      Check: [["path",{"d":"M20 6 9 17l-5-5"}]]
+      Check: [["path",{"d":"M20 6 9 17l-5-5"}]],
+      Plus: [["path",{"d":"M5 12h14"}],["path",{"d":"M12 5v14"}]],
+      ChevronUp: [["path",{"d":"m18 15-6-6-6 6"}]],
+      ChevronDown: [["path",{"d":"m6 9 6 6 6-6"}]],
+      Lock: [["rect",{"width":"18","height":"11","x":"3","y":"11","rx":"2","ry":"2"}],["path",{"d":"M7 11V7a5 5 0 0 1 10 0v4"}]],
+      LockOpen: [["rect",{"width":"18","height":"11","x":"3","y":"11","rx":"2","ry":"2"}],["path",{"d":"M7 11V7a5 5 0 0 1 9.9-1"}]],
+      RefreshCw: [["path",{"d":"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"}],["path",{"d":"M21 3v5h-5"}],["path",{"d":"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"}],["path",{"d":"M8 16H3v5"}]]
     };
 
     const SLOTS = ['Hat', 'Top', 'Bottom', 'Cape', 'Glove', 'Shoe'];
@@ -321,6 +456,7 @@
     const TARGETS = LINES.slice(0, 6);
     const LINE_META = {
       'Dimensional Leap': {
+        short: 'DL',
         icon: 'Rocket',
         pip: 'bg-violet-500',
         soft: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200',
@@ -328,6 +464,7 @@
         row: 'bg-violet-50 dark:bg-violet-500/10'
       },
       'White Hole': {
+        short: 'WH',
         icon: 'Orbit',
         pip: 'bg-sky-500',
         soft: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-200',
@@ -335,6 +472,7 @@
         row: 'bg-sky-50 dark:bg-sky-500/10'
       },
       Registry: {
+        short: 'Reg',
         icon: 'ScrollText',
         pip: 'bg-amber-500',
         soft: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200',
@@ -342,6 +480,7 @@
         row: 'bg-amber-50 dark:bg-amber-500/10'
       },
       ATK: {
+        short: 'ATK',
         icon: 'Swords',
         pip: 'bg-rose-500',
         soft: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200',
@@ -349,6 +488,7 @@
         row: 'bg-rose-50 dark:bg-rose-500/10'
       },
       'Crit DMG': {
+        short: 'Crit',
         icon: 'Target',
         pip: 'bg-orange-500',
         soft: 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-200',
@@ -356,6 +496,7 @@
         row: 'bg-orange-50 dark:bg-orange-500/10'
       },
       DMG: {
+        short: 'DMG',
         icon: 'Flame',
         pip: 'bg-red-500',
         soft: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-200',
@@ -363,6 +504,7 @@
         row: 'bg-red-50 dark:bg-red-500/10'
       },
       Other: {
+        short: 'Other',
         icon: 'CircleEllipsis',
         pip: 'bg-slate-500',
         soft: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
@@ -390,11 +532,25 @@
       return '<svg class="' + (cls || 'icon') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
     }
 
+    function cleanName(value) {
+      const name = String(value || '').replace(/[\u0000-\u001F]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+      return name;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    }
+
     function loadPieces() {
       try {
         const raw = JSON.parse(localStorage.getItem('3l-pieces') || '[]');
         if (!Array.isArray(raw)) return [];
-        return raw.filter((p) => p && SLOTS.includes(p.slot) && Array.isArray(p.lines) && p.lines.length === 3);
+        return raw.filter((p) => p && SLOTS.includes(p.slot) && Array.isArray(p.lines) && p.lines.length === 3).map((p) => {
+          const piece = { id: p.id, slot: p.slot, lines: p.lines.slice() };
+          const name = cleanName(p.name);
+          if (name) piece.name = name;
+          return piece;
+        });
       } catch (e) {
         return [];
       }
@@ -403,6 +559,64 @@
     let pieces = loadPieces();
     let currentSlot = 'Hat';
     let selectedLines = [];
+    let locks = loadLocks();
+    let lockSlot = null;
+    let comboCursor = 0;
+    let composerOpen = false;
+
+    function loadLocks() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('3l-locks') || '{}');
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const out = {};
+        SLOTS.forEach((slot) => {
+          if (raw[slot] != null && raw[slot] !== '') out[slot] = String(raw[slot]);
+        });
+        return out;
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveLocks() {
+      localStorage.setItem('3l-locks', JSON.stringify(locks));
+    }
+
+    function sanitizeLocks() {
+      let changed = false;
+      SLOTS.forEach((slot) => {
+        if (!locks[slot]) return;
+        const ok = pieces.some((p) => p.slot === slot && String(p.id) === String(locks[slot]));
+        if (!ok) {
+          delete locks[slot];
+          changed = true;
+        }
+      });
+      if (changed) saveLocks();
+    }
+
+    function isLocked(piece) {
+      return !!(piece && locks[piece.slot] && String(locks[piece.slot]) === String(piece.id));
+    }
+    let pendingDeleteId = null;
+    let pendingDeleteTimer = null;
+    let deleteArmClick = false;
+
+    function cancelDeleteArm(rerender) {
+      const wasArmed = pendingDeleteId !== null;
+      pendingDeleteId = null;
+      clearTimeout(pendingDeleteTimer);
+      pendingDeleteTimer = null;
+      if (rerender && wasArmed) renderPieces();
+    }
+
+    function armDelete(id) {
+      pendingDeleteId = String(id);
+      deleteArmClick = true;
+      clearTimeout(pendingDeleteTimer);
+      pendingDeleteTimer = setTimeout(() => cancelDeleteArm(true), 3500);
+      renderPieces();
+    }
 
     const html = document.documentElement;
     const themeIcon = document.getElementById('themeIcon');
@@ -419,6 +633,11 @@
     const targetsGrid = document.getElementById('targetsGrid');
     const equipBlock = document.getElementById('equipBlock');
     const emptyBest = document.getElementById('emptyBest');
+    const scoreGap = document.getElementById('scoreGap');
+    const comboCount = document.getElementById('comboCount');
+    const composeBtn = document.getElementById('composeBtn');
+    const composer = document.getElementById('composer');
+    const pieceNameInput = document.getElementById('pieceName');
 
     function applyTheme(dark) {
       html.classList.toggle('dark', dark);
@@ -436,6 +655,27 @@
     document.getElementById('importModalIcon').innerHTML = icon('Upload');
     document.getElementById('clearIcon').innerHTML = icon('Trash2');
     document.getElementById('clearModalIcon').innerHTML = icon('Trash2');
+    document.getElementById('recalcIcon').innerHTML = icon('RefreshCw', 'icon-sm');
+    document.getElementById('composeIcon').innerHTML = icon('Plus');
+
+    let piecesCollapsed = false;
+    try { piecesCollapsed = localStorage.getItem('3l-pieces-collapsed') === '1'; } catch (e) {}
+    const piecesHead = document.getElementById('piecesHead');
+    const piecesToggle = document.getElementById('piecesToggle');
+    function renderPiecesToggle() {
+      piecesList.classList.toggle('hidden', piecesCollapsed);
+      piecesHead.classList.toggle('mb-3', !piecesCollapsed);
+      piecesHead.classList.toggle('mb-0', piecesCollapsed);
+      piecesToggle.setAttribute('aria-expanded', piecesCollapsed ? 'false' : 'true');
+      piecesToggle.setAttribute('aria-label', piecesCollapsed ? 'Mostrar suas peças' : 'Minimizar suas peças');
+      document.getElementById('piecesToggleIcon').innerHTML = icon(piecesCollapsed ? 'ChevronDown' : 'ChevronUp', 'icon-sm');
+    }
+    piecesToggle.onclick = () => {
+      piecesCollapsed = !piecesCollapsed;
+      try { localStorage.setItem('3l-pieces-collapsed', piecesCollapsed ? '1' : '0'); } catch (e) {}
+      renderPiecesToggle();
+    };
+    renderPiecesToggle();
     document.getElementById('themeToggle').onclick = () => applyTheme(!html.classList.contains('dark'));
 
     function pips(count, pipClass) {
@@ -503,37 +743,47 @@
       }
       renderLines();
       renderPicks();
+      renderComposer();
     }
 
     function addPiece() {
       if (selectedLines.length !== 3) return;
-      pieces.push({
+      const piece = {
         id: Date.now() + Math.random(),
         slot: currentSlot,
         lines: selectedLines.slice()
-      });
+      };
+      const name = cleanName(pieceNameInput.value);
+      if (name) piece.name = name;
+      pieces.push(piece);
       selectedLines = [];
+      composerOpen = false;
+      pieceNameInput.value = '';
       saveAndRender();
     }
 
     function deletePiece(id) {
+      cancelDeleteArm(false);
       pieces = pieces.filter((p) => String(p.id) !== String(id));
       saveAndRender();
     }
 
     function saveAndRender() {
+      comboCursor = 0;
       localStorage.setItem('3l-pieces', JSON.stringify(pieces));
       renderAll();
     }
 
     function chip(line) {
       const meta = LINE_META[line] || LINE_META.Other;
-      return '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ' + meta.soft + '">' +
-        icon(meta.icon, 'icon-sm') + line + '</span>';
+      const label = meta.short || line;
+      return '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium whitespace-nowrap ' + meta.soft + '" title="' + line + '" aria-label="' + line + '">' +
+        icon(meta.icon, 'icon-sm') + label + '</span>';
     }
 
     function renderPieces() {
       pieceCount.textContent = String(pieces.length);
+      if (pendingDeleteId && !pieces.some((p) => String(p.id) === pendingDeleteId)) cancelDeleteArm(false);
       if (pieces.length === 0) {
         piecesList.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400 text-center py-6">Nenhuma peça ainda.</p>';
         return;
@@ -546,21 +796,44 @@
           '<h3 class="text-sm font-semibold">' + slot + '</h3>' +
           '<span class="text-xs text-slate-400">' + list.length + '</span></div>' +
           '<div class="space-y-2">' + list.map((p) => {
-            return '<div class="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2.5">' +
-              '<div class="flex flex-wrap gap-1.5 flex-1 min-w-0">' + p.lines.map(chip).join('') + '</div>' +
-              '<button type="button" data-del="' + p.id + '" class="shrink-0 grid place-items-center size-11 rounded-xl text-red-500 active:bg-red-50 dark:active:bg-red-950/40" aria-label="Remover peça de ' + slot + '">' + icon('Trash2') + '</button></div>';
+            const armed = pendingDeleteId === String(p.id);
+            const row = armed
+              ? 'flex items-center gap-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl p-2.5'
+              : 'flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2.5';
+            const btn = armed
+              ? 'shrink-0 inline-flex items-center justify-center h-11 px-3 rounded-xl bg-red-500 text-white text-sm font-semibold active:scale-95'
+              : 'shrink-0 grid place-items-center size-11 rounded-xl text-red-500 active:bg-red-50 dark:active:bg-red-950/40';
+            const label = armed ? 'Toque de novo para apagar a peça de ' + slot : 'Remover peça de ' + slot;
+            const lockedBadge = isLocked(p)
+              ? '<span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-brand" title="Travado">' + icon('Lock', 'icon-sm') + 'Travado</span>'
+              : '';
+            return '<div class="' + row + '">' +
+              '<div class="flex-1 min-w-0">' +
+              '<input data-name="' + p.id + '" class="piece-name" maxlength="24" placeholder="Apelido" aria-label="Apelido da peça de ' + slot + '" autocomplete="off" value="' + escapeHtml(p.name || '') + '">' +
+              '<div class="flex flex-wrap gap-1.5">' + p.lines.map(chip).join('') + '</div></div>' +
+              lockedBadge +
+              '<button type="button" data-del="' + p.id + '" class="' + btn + '" aria-label="' + label + '" aria-pressed="' + (armed ? 'true' : 'false') + '">' +
+              (armed ? 'Apagar' : icon('Trash2')) + '</button></div>';
           }).join('') + '</div></div>';
       }).join('');
     }
 
-    function solve() {
+    function solve(opts) {
+      if (!opts || opts.sanitize !== false) sanitizeLocks();
+      const keepAll = !opts || opts.collect !== false;
       const bySlot = {};
       SLOTS.forEach((s) => { bySlot[s] = pieces.filter((p) => p.slot === s); });
+      SLOTS.forEach((s) => {
+        if (!locks[s]) return;
+        const locked = bySlot[s].find((p) => String(p.id) === String(locks[s]));
+        if (locked) bySlot[s] = [locked];
+      });
       const availableSlots = SLOTS.filter((s) => bySlot[s].length > 0);
       if (availableSlots.length === 0) return null;
 
       let bestScore = -1;
-      let bestCombo = null;
+      let bestCount = 0;
+      const combos = [];
 
       function recurse(idx, currentCombo) {
         if (idx === availableSlots.length) {
@@ -575,7 +848,12 @@
           TARGETS.forEach((t) => { score += Math.min(counts[t], 3); });
           if (score > bestScore) {
             bestScore = score;
-            bestCombo = currentCombo.slice();
+            bestCount = 1;
+            combos.length = 0;
+            combos.push(currentCombo.slice());
+          } else if (score === bestScore) {
+            bestCount += 1;
+            if (keepAll && combos.length < 30) combos.push(currentCombo.slice());
           }
           return;
         }
@@ -587,18 +865,73 @@
         }
       }
       recurse(0, []);
-      return bestCombo ? { combo: bestCombo, score: bestScore } : null;
+      return combos.length ? { combos: combos, score: bestScore, total: bestCount } : null;
+    }
+
+    function chosenCombo(result) {
+      if (!result) return null;
+      return result.combos[Math.min(comboCursor, result.combos.length - 1)];
+    }
+
+    function gapCopy(counts) {
+      const parts = [];
+      let total = 0;
+      TARGETS.forEach((line) => {
+        const missing = 3 - Math.min(counts[line] || 0, 3);
+        if (!missing) return;
+        total += missing;
+        parts.push(missing + ' ' + line);
+      });
+      if (!parts.length) return '';
+      let body = parts.join(', ');
+      const last = body.lastIndexOf(', ');
+      if (last !== -1) body = body.slice(0, last) + ' e ' + body.slice(last + 2);
+      return (total > 1 ? 'Faltam ' : 'Falta ') + body;
+    }
+
+    function comboLabel(result) {
+      if (!result || result.total < 2) return '';
+      const shown = result.combos.length;
+      const index = Math.min(comboCursor, shown - 1) + 1;
+      const of = result.total > shown ? shown + '+' : String(result.total);
+      return index + ' de ' + of;
+    }
+
+    function scoreIfLocked(slot, pieceId) {
+      const had = Object.prototype.hasOwnProperty.call(locks, slot);
+      const prev = locks[slot];
+      locks[slot] = String(pieceId);
+      try {
+        const result = solve({ sanitize: false, collect: false });
+        return result ? result.score : 0;
+      } finally {
+        if (had) locks[slot] = prev;
+        else delete locks[slot];
+      }
+    }
+
+    function pieceNameHtml(piece) {
+      const name = cleanName(piece && piece.name);
+      if (!name) return '';
+      return '<span class="block truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">' + escapeHtml(name) + '</span>';
     }
 
     function renderBest() {
       const result = solve();
+      const combo = chosenCombo(result);
       const counts = {};
       TARGETS.forEach((t) => { counts[t] = 0; });
-      if (result) {
-        result.combo.forEach((p) => p.lines.forEach((l) => {
+      if (combo) {
+        combo.forEach((p) => p.lines.forEach((l) => {
           if (counts[l] !== undefined) counts[l]++;
         }));
       }
+      const label = comboLabel(result);
+      comboCount.textContent = label;
+      comboCount.classList.toggle('hidden', !label);
+      const gap = combo ? gapCopy(counts) : '';
+      scoreGap.textContent = gap;
+      scoreGap.classList.toggle('hidden', !gap);
       const score = result ? result.score : 0;
       const doneSet = score === 18;
       scoreValue.textContent = String(score);
@@ -620,25 +953,49 @@
           pips(n, meta.pip) + '</div>';
       }).join('');
 
-      if (!result) {
+      if (!combo) {
         emptyBest.classList.remove('hidden');
         equipBlock.classList.add('hidden');
         equipBlock.innerHTML = '';
         return;
       }
       emptyBest.classList.add('hidden');
-      const used = {};
-      result.combo.forEach((p) => { used[p.slot] = true; });
-      const missing = SLOTS.filter((s) => !used[s]);
+      const chosen = {};
+      combo.forEach((p) => { chosen[p.slot] = p; });
       equipBlock.classList.remove('hidden');
-      equipBlock.innerHTML = '<p class="text-xs font-semibold tracking-wide text-slate-400">EQUIPAR</p>' +
-        result.combo.map((p) => {
-          return '<div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-2.5"><div class="flex items-center gap-2 mb-1.5">' +
-            icon(SLOT_META[p.slot], 'icon-sm') +
-            '<span class="text-xs font-semibold">' + p.slot + '</span></div>' +
-            '<div class="flex flex-wrap gap-1.5">' + p.lines.map(chip).join('') + '</div></div>';
-        }).join('') +
-        (missing.length ? '<p class="text-xs text-slate-500 dark:text-slate-400">Sem peça: ' + missing.join(', ') + '</p>' : '');
+      equipBlock.innerHTML = '<div class="flex items-center justify-between gap-2"><p class="text-xs font-semibold tracking-wide text-slate-400">EQUIPAR</p>' +
+        '<button type="button" data-help="equip" class="help-dot" aria-label="Explicar Equipar" aria-controls="helpModal" aria-haspopup="dialog"><span aria-hidden="true">?</span></button></div>' +
+        SLOTS.map((slot) => {
+          const piece = chosen[slot];
+          if (piece) {
+            const locked = isLocked(piece);
+            if (locked) {
+              return '<div class="equip-locked rounded-2xl p-2.5">' +
+                '<div class="flex items-center gap-2 mb-1.5">' +
+                '<button type="button" data-lock-slot="' + slot + '" class="flex items-center gap-2 flex-1 min-w-0 text-left" aria-label="Trocar a peça travada de ' + slot + '">' +
+                icon(SLOT_META[slot], 'icon-sm') +
+                '<span class="min-w-0"><span class="block text-xs font-semibold">' + slot + '</span>' + pieceNameHtml(piece) + '</span>' +
+                '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-brand">' + icon('Lock', 'icon-sm') + 'Travado</span></button>' +
+                '<button type="button" data-unlock="' + slot + '" class="shrink-0 h-8 px-2.5 rounded-xl text-xs font-semibold bg-white/80 dark:bg-slate-900 text-slate-700 dark:text-slate-200 active:scale-95">Destravar</button></div>' +
+                '<button type="button" data-lock-slot="' + slot + '" class="w-full text-left" aria-label="Trocar a peça travada de ' + slot + '">' +
+                '<span class="flex flex-wrap gap-1.5">' + piece.lines.map(chip).join('') + '</span></button></div>';
+            }
+            return '<button type="button" data-lock-slot="' + slot + '" class="w-full text-left rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-2.5 active:scale-[0.99] transition" aria-label="Travar uma peça de ' + slot + '">' +
+              '<div class="flex items-center gap-2 mb-1.5">' +
+              icon(SLOT_META[slot], 'icon-sm') +
+              '<span class="min-w-0"><span class="block text-xs font-semibold">' + slot + '</span>' + pieceNameHtml(piece) + '</span>' +
+              '<span class="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">' + icon('LockOpen', 'icon-sm') + 'Travar</span></div>' +
+              '<div class="flex flex-wrap gap-1.5">' + piece.lines.map(chip).join('') + '</div></button>';
+          }
+          return '<div class="equip-missing rounded-2xl p-2.5" aria-label="Sem peça de ' + slot + '">' +
+            '<div class="flex items-center gap-2 mb-1.5">' +
+            icon(SLOT_META[slot], 'icon-sm') +
+            '<span class="text-xs font-semibold">' + slot + '</span></div>' +
+            '<div class="flex gap-1.5" aria-hidden="true">' +
+            '<span class="h-6 w-16 rounded-lg bg-slate-200/70 dark:bg-slate-800"></span>' +
+            '<span class="h-6 w-12 rounded-lg bg-slate-200/70 dark:bg-slate-800"></span>' +
+            '<span class="h-6 w-14 rounded-lg bg-slate-200/70 dark:bg-slate-800"></span></div></div>';
+        }).join('');
     }
 
     function renderAll() {
@@ -647,7 +1004,39 @@
       renderPicks();
       renderPieces();
       renderBest();
+      renderComposer();
     }
+
+    function renderComposer() {
+      const open = composerOpen || selectedLines.length > 0;
+      composeBtn.classList.toggle('hidden', open);
+      composer.classList.toggle('hidden', !open);
+    }
+
+    function openComposer() {
+      composerOpen = true;
+      renderComposer();
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById('addPieceSection').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    function recalculate(cycle) {
+      const iconEl = document.getElementById('recalcIcon');
+      iconEl.classList.remove('recalc-spin');
+      void iconEl.offsetWidth;
+      iconEl.classList.add('recalc-spin');
+      if (cycle) {
+        const preview = solve();
+        if (preview && preview.combos.length > 1) comboCursor = (comboCursor + 1) % preview.combos.length;
+      } else {
+        comboCursor = 0;
+      }
+      renderPieces();
+      renderBest();
+    }
+    document.getElementById('recalcBtn').onclick = () => recalculate(true);
+    composeBtn.onclick = openComposer;
+    composeBtn.onclick = openComposer;
 
     slotButtons.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-slot]');
@@ -666,10 +1055,33 @@
       if (!btn) return;
       toggleLine(btn.dataset.line);
     });
+    piecesList.addEventListener('change', (e) => {
+      const input = e.target.closest('[data-name]');
+      if (!input) return;
+      const piece = pieces.find((p) => String(p.id) === String(input.dataset.name));
+      if (!piece) return;
+      const name = cleanName(input.value);
+      if (name) piece.name = name;
+      else delete piece.name;
+      input.value = name;
+      localStorage.setItem('3l-pieces', JSON.stringify(pieces));
+      renderBest();
+    });
     piecesList.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-del]');
       if (!btn) return;
-      deletePiece(btn.dataset.del);
+      if (pendingDeleteId === String(btn.dataset.del)) deletePiece(btn.dataset.del);
+      else armDelete(btn.dataset.del);
+    });
+    document.addEventListener('click', (e) => {
+      if (deleteArmClick) {
+        deleteArmClick = false;
+        return;
+      }
+      if (!pendingDeleteId) return;
+      const el = e.target instanceof Element ? e.target : e.target.parentElement;
+      if (el && el.closest('[data-del]')) return;
+      cancelDeleteArm(true);
     });
     addPieceBtn.onclick = addPiece;
 
@@ -695,6 +1107,8 @@
     document.getElementById('clearConfirm').onclick = () => {
       pieces = [];
       selectedLines = [];
+      composerOpen = false;
+      pieceNameInput.value = '';
       saveAndRender();
       closeClearModal();
     };
@@ -828,7 +1242,10 @@
           skipped += 1;
           return;
         }
-        ok.push({ id: Date.now() + i + Math.random(), slot: p.slot, lines: lines });
+        const piece = { id: Date.now() + i + Math.random(), slot: p.slot, lines: lines };
+        const name = cleanName(p.name);
+        if (name) piece.name = name;
+        ok.push(piece);
       });
       return { pieces: ok, skipped: skipped };
     }
@@ -890,6 +1307,8 @@
       if (!pendingImport) return;
       pieces = pendingImport.pieces;
       selectedLines = [];
+      composerOpen = false;
+      pieceNameInput.value = '';
       if (pendingImport.brand) applyBrand(pendingImport.brand, true);
       saveAndRender();
       closeImportModal();
@@ -910,7 +1329,11 @@
         app: '3l-set-solver',
         version: 1,
         brand: currentBrand,
-        pieces: pieces.map((p) => ({ slot: p.slot, lines: p.lines.slice() }))
+        pieces: pieces.map((p) => {
+          const item = { slot: p.slot, lines: p.lines.slice() };
+          if (p.name) item.name = p.name;
+          return item;
+        })
       };
       const file = new File([JSON.stringify(payload, null, 2)], '3l-set-solver.json', { type: 'application/json' });
       let shared = false;
@@ -946,9 +1369,175 @@
       try { return localStorage.getItem('brand') || '#e11d48'; } catch (e) { return '#e11d48'; }
     })(), false);
 
+    const HELP = {
+      best: {
+        title: 'Melhor set',
+        paragraphs: [
+          'O app monta o melhor set com uma peça de cada equipamento.',
+          'A nota vai até 18. Cada uma destas linhas conta no máximo 3: Dimensional Leap, White Hole, Registry, ATK, Crit DMG e DMG.',
+          'Other não entra na conta. Os quadradinhos mostram quantas vezes a linha apareceu.',
+          'Embaixo das linhas, o texto diz o que ainda falta para o 18.',
+          'Se existir outro set com a mesma nota, o botão de setas mostra a próxima combinação. Peças travadas continuam fixas.'
+        ]
+      },
+      equip: {
+        title: 'Equipar',
+        paragraphs: [
+          'Aqui estão as peças que formam o melhor set, uma por equipamento.',
+          'Toque em Travar para ver as peças daquele equipamento. A nota ao lado é o set com aquela peça fixa. Só dá para travar uma de cada tipo.',
+          'Uma peça travada fica com o contorno colorido e o texto Travado. Destravar solta essa peça.',
+          'O cartão pontilhado é um slot que ainda não tem peça.',
+          'As tags curtas: DL é Dimensional Leap, WH é White Hole, Reg é Registry e Crit é Crit DMG.'
+        ]
+      },
+      add: {
+        title: 'Adicionar peça',
+        paragraphs: [
+          'O botão + na barra de baixo abre esta parte.',
+          'Escolha o equipamento e toque em 3 linhas diferentes. O apelido é opcional e ajuda a reconhecer a peça.',
+          'As linhas escolhidas aparecem na barra de baixo. Toque numa delas para tirar.',
+          'Com as 3 preenchidas, o botão Adicionar peça grava a peça neste aparelho.'
+        ]
+      },
+      pieces: {
+        title: 'Suas peças',
+        paragraphs: [
+          'Aqui ficam todas as peças salvas, agrupadas por equipamento. O campo Apelido dá um nome curto para cada uma.',
+          'A seta ao lado do título minimiza a lista. Toque de novo para mostrar.',
+          'O solver usa só uma peça de cada slot. Se houver mais de uma, ele testa qual deixa o set melhor.',
+          'Para apagar, toque na lixeira e toque de novo em Apagar. Um toque fora, ou uns segundos sem confirmar, cancela.'
+        ]
+      }
+    };
+    const helpModal = document.getElementById('helpModal');
+    const helpTitle = document.getElementById('helpTitle');
+    const helpBody = document.getElementById('helpBody');
+    const helpClose = document.getElementById('helpClose');
+    function openHelp(id) {
+      const topic = HELP[id];
+      if (!topic) return;
+      helpTitle.textContent = topic.title;
+      helpBody.replaceChildren();
+      topic.paragraphs.forEach((text) => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        helpBody.appendChild(p);
+      });
+      helpModal.classList.remove('hidden');
+      helpModal.setAttribute('aria-hidden', 'false');
+      mainEl.style.overflow = 'hidden';
+      helpClose.focus();
+    }
+    function closeHelp() {
+      if (helpModal.classList.contains('hidden')) return;
+      helpModal.classList.add('hidden');
+      helpModal.setAttribute('aria-hidden', 'true');
+      mainEl.style.overflow = '';
+    }
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-help]');
+      if (!btn) return;
+      openHelp(btn.dataset.help);
+    });
+    helpClose.onclick = closeHelp;
+    helpModal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) closeHelp();
+    });
+
+    const lockModal = document.getElementById('lockModal');
+    const lockTitle = document.getElementById('lockTitle');
+    const lockHint = document.getElementById('lockHint');
+    const lockList = document.getElementById('lockList');
+    const lockClear = document.getElementById('lockClear');
+    const lockClose = document.getElementById('lockClose');
+
+    function openLockModal(slot) {
+      if (!SLOTS.includes(slot)) return;
+      lockSlot = slot;
+      const list = pieces.filter((p) => p.slot === slot);
+      const result = solve();
+      const combo = chosenCombo(result);
+      const inSet = combo && combo.find((p) => p.slot === slot);
+      const lockedId = locks[slot] ? String(locks[slot]) : '';
+      lockTitle.textContent = 'Travar ' + slot;
+      lockHint.textContent = list.length
+        ? 'A nota é o set com essa peça travada. Só uma por equipamento.'
+        : 'Você ainda não tem peça deste equipamento.';
+      lockList.innerHTML = list.map((p) => {
+        const on = String(p.id) === lockedId;
+        const mark = on ? 'Travado' : (inSet && String(inSet.id) === String(p.id) ? 'No set' : '');
+        const name = cleanName(p.name);
+        return '<button type="button" data-lock-pick="' + p.id + '" aria-pressed="' + (on ? 'true' : 'false') + '" class="w-full flex items-center gap-2 rounded-2xl p-2.5 text-left active:scale-[0.99] transition ' +
+          (on ? 'equip-locked' : 'bg-slate-100 dark:bg-slate-800') + '">' +
+          '<span class="flex-1 min-w-0">' +
+          (name ? '<span class="block truncate text-xs font-semibold mb-1">' + escapeHtml(name) + '</span>' : '') +
+          '<span class="flex flex-wrap gap-1.5">' + p.lines.map(chip).join('') + '</span></span>' +
+          '<span class="shrink-0 text-right"><span class="block text-sm font-bold tabular-nums">' + scoreIfLocked(slot, p.id) + '/18</span>' +
+          (mark ? '<span class="block text-[11px] font-semibold ' + (on ? 'text-brand' : 'text-slate-400') + '">' + mark + '</span>' : '') +
+          '</span></button>';
+      }).join('');
+      lockClear.classList.toggle('hidden', !lockedId);
+      lockClose.classList.toggle('col-span-2', !lockedId);
+      lockModal.classList.remove('hidden');
+      lockModal.setAttribute('aria-hidden', 'false');
+      mainEl.style.overflow = 'hidden';
+      const focusEl = lockList.querySelector('[aria-pressed="true"]') || lockList.querySelector('button') || lockClose;
+      focusEl.focus();
+    }
+
+    function closeLockModal() {
+      if (lockModal.classList.contains('hidden')) return;
+      lockModal.classList.add('hidden');
+      lockModal.setAttribute('aria-hidden', 'true');
+      lockSlot = null;
+      mainEl.style.overflow = '';
+    }
+
+    function lockPiece(id) {
+      if (!lockSlot) return;
+      locks[lockSlot] = String(id);
+      saveLocks();
+      closeLockModal();
+      recalculate(false);
+    }
+
+    function unlockSlot(slot) {
+      if (!locks[slot]) return;
+      delete locks[slot];
+      saveLocks();
+      recalculate(false);
+    }
+
+    equipBlock.addEventListener('click', (e) => {
+      const unlock = e.target.closest('[data-unlock]');
+      if (unlock) {
+        unlockSlot(unlock.dataset.unlock);
+        return;
+      }
+      if (e.target.closest('[data-help]')) return;
+      const open = e.target.closest('[data-lock-slot]');
+      if (!open) return;
+      openLockModal(open.dataset.lockSlot);
+    });
+    lockList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-lock-pick]');
+      if (!btn) return;
+      lockPiece(btn.dataset.lockPick);
+    });
+    lockClear.onclick = () => {
+      const slot = lockSlot;
+      closeLockModal();
+      if (slot) unlockSlot(slot);
+    };
+    lockModal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) closeLockModal();
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      if (!importModal.classList.contains('hidden')) closeImportModal();
+      if (!lockModal.classList.contains('hidden')) closeLockModal();
+      else if (!helpModal.classList.contains('hidden')) closeHelp();
+      else if (!importModal.classList.contains('hidden')) closeImportModal();
       else if (!colorModal.classList.contains('hidden')) closeColorModal();
       else if (!clearModal.classList.contains('hidden')) closeClearModal();
       else closeMenu();
