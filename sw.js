@@ -1,4 +1,4 @@
-const CACHE_NAME = '3l-solver-v19';
+const CACHE_NAME = '3l-solver-v22';
 const ASSETS = [
   './',
   './index.html',
